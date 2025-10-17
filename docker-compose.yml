@@ -1,0 +1,19 @@
+services:
+  pcp_xfsist:
+    build: .
+    container_name: pcp_xfsist
+    ports:
+      - "8509:8509"
+    environment:
+      # Você pode definir via arquivo .env ou direto aqui
+      # Comentado para não vazar por padrão. Use um .env local.
+      # DB_SERVER: "seu-servidor"
+      # DB_NAME: "sua-base"
+      # DB_USER: "usuario"
+      # DB_PASSWORD: "senha"
+      STREAMLIT_SERVER_ENABLECORS: "false"
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+    env_file:
+      - .env
+    restart: unless-stopped
+
