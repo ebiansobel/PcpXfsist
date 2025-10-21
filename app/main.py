@@ -1,7 +1,6 @@
 import streamlit as st
 import pandas as pd
-from utils import carregar_excel, conectar_protheus, buscar_dados_protheus
-from datetime import datetime
+from utils import carregar_excel, conectar_protheus, buscar_dados_protheus_por_chaves
 import io
 from openpyxl import load_workbook
 
@@ -9,82 +8,43 @@ st.set_page_config(page_title="Validador Excel x Protheus", page_icon="📊", la
 st.title("📊 Validador de dados Excel x Protheus")
 
 # ========================
-# Função utilitária para formatar data digitada
-# ========================
-def formatar_data_input(valor: str) -> str:
-    valor = valor.strip().replace("/", "")
-    if len(valor) == 8 and valor.isdigit():
-        return f"{valor[:2]}/{valor[2:4]}/{valor[4:]}"
-    return valor
-
-# ========================
 # Inputs do usuário
 # ========================
 arquivo = st.file_uploader("📂 Escolha o arquivo Excel", type=["xlsx", "xls"])
 
-col1, col2 = st.columns(2)
-with col1:
-    data_inicio_input = st.text_input(
-        "📅 Data de início (ddmmaaaa ou dd/mm/aaaa)",
-        placeholder="Ex: 17102025 ou 17/10/2025"
-    )
-    data_inicio_input = formatar_data_input(data_inicio_input)
-    if data_inicio_input:
-        try:
-            datetime.strptime(data_inicio_input, "%d/%m/%Y")
-        except ValueError:
-            st.warning("⚠️ Data inválida. Use o formato dd/mm/aaaa.")
-
-with col2:
-    data_fim_input = st.text_input(
-        "📅 Data final (ddmmaaaa ou dd/mm/aaaa)",
-        placeholder="Ex: 20102025 ou 20/10/2025"
-    )
-    data_fim_input = formatar_data_input(data_fim_input)
-    if data_fim_input:
-        try:
-            datetime.strptime(data_fim_input, "%d/%m/%Y")
-        except ValueError:
-            st.warning("⚠️ Data inválida. Use o formato dd/mm/aaaa.")
-
 # Colunas fixas
-coluna_chave_excel = "Chave"          # Sempre a coluna "Chave" no Excel
-coluna_chave_protheus = "F1_CHVNFE"   # Sempre essa coluna no retorno do Protheus
+coluna_chave_excel = "Chave"          
+coluna_chave_protheus = "F1_CHVNFE"   
 
 # ========================
 # Botão de validação
 # ========================
 if st.button("🚀 Validar"):
-    if not arquivo or not data_inicio_input or not data_fim_input:
-        st.warning("⚠️ Por favor, selecione o arquivo e as datas de início e fim.")
+    if not arquivo:
+        st.warning("⚠️ Por favor, selecione o arquivo com a coluna 'Chave'.")
         st.stop()
 
     try:
-        # 1. Converter datas para formato 'YYYYMMDD'
-        try:
-            data_inicio_fmt = datetime.strptime(data_inicio_input, "%d/%m/%Y").strftime("%Y%m%d")
-            data_fim_fmt = datetime.strptime(data_fim_input, "%d/%m/%Y").strftime("%Y%m%d")
-        except ValueError:
-            st.error("❌ As datas devem estar no formato dd/mm/aaaa (ex: 17/10/2025).")
-            st.stop()
-
-        # 2. Carregar Excel
+        # 1. Carregar Excel
         df_excel = carregar_excel(arquivo)
         if coluna_chave_excel not in df_excel.columns:
             st.error(f"A coluna '{coluna_chave_excel}' não foi encontrada no arquivo Excel.")
             st.stop()
 
+        # 2. Extrair chaves da planilha
+        lista_chaves = df_excel[coluna_chave_excel].astype(str).str.strip().tolist()
+
         # 3. Conectar ao Protheus
         conn = conectar_protheus()
 
-        # 4. Buscar dados no Protheus com base nas datas
-        df_protheus = buscar_dados_protheus(conn, data_inicio_fmt, data_fim_fmt)
+        # 4. Buscar dados no Protheus com base nas chaves
+        df_protheus = buscar_dados_protheus_por_chaves(conn, lista_chaves)
 
         if coluna_chave_protheus not in df_protheus.columns:
             st.error(f"A coluna '{coluna_chave_protheus}' não foi encontrada na tabela retornada do Protheus.")
             st.stop()
 
-        # 5. Comparar dados usando coluna 'Chave' x 'F1_CHVNFE'
+        # 5. Comparar dados usando 'Chave' x 'F1_CHVNFE'
         conjunto_excel = set(df_excel[coluna_chave_excel].astype(str).str.strip())
         conjunto_protheus = set(df_protheus[coluna_chave_protheus].astype(str).str.strip())
 

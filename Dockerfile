@@ -8,15 +8,13 @@ ENV DEBIAN_FRONTEND=noninteractive
 # - curl/gnupg para adicionar o repositório MS
 # - msodbcsql18 para SQL Server
 # - unixodbc-dev e build-essential para compilar/ligar pyodbc, se necessário
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-       curl gnupg apt-transport-https \
-    && curl https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor > /etc/apt/trusted.gpg.d/microsoft.gpg \
-    && . /etc/os-release \
-    && echo "deb [arch=amd64,arm64,armhf] https://packages.microsoft.com/debian/${VERSION_ID}/prod ${VERSION_CODENAME} main" > /etc/apt/sources.list.d/mssql-release.list \
+RUN set -eux \
     && apt-get update \
-    && ACCEPT_EULA=Y apt-get install -y --no-install-recommends \
-       msodbcsql18 unixodbc-dev build-essential \
+    && apt-get install -y --no-install-recommends curl gnupg ca-certificates apt-transport-https \
+    && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor -o /usr/share/keyrings/microsoft.gpg \
+    && echo "deb [arch=amd64,arm64,armhf signed-by=/usr/share/keyrings/microsoft.gpg] https://packages.microsoft.com/debian/12/prod bookworm main" > /etc/apt/sources.list.d/mssql-release.list \
+    && apt-get update \
+    && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 unixodbc-dev build-essential \
     && rm -rf /var/lib/apt/lists/*
 
 # Diretório de trabalho
